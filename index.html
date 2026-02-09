@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Bike Trainer - Transform</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 가로 모드 컨테이너 */
+        .container {
+            display: flex;
+            flex-direction: row;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* 왼쪽: 캐릭터 영역 */
+        .character-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: linear-gradient(180deg, #87CEEB 0%, #98D8C8 50%, #7CB342 100%);
+            overflow: hidden;
+        }
+
+        /* 배경 도로 */
+        .road {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background: #555;
+            overflow: hidden;
+        }
+
+        .road::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 200%;
+            height: 4px;
+            background: repeating-linear-gradient(
+                90deg,
+                #fff 0px,
+                #fff 30px,
+                transparent 30px,
+                transparent 60px
+            );
+            animation: roadMove 1s linear infinite paused;
+        }
+
+        .road.moving::before {
+            animation-play-state: running;
+        }
+
+        @keyframes roadMove {
+            from { transform: translateX(0); }
+            to { transform: translateX(-60px); }
+        }
+
+        /* 캐릭터 이미지 */
+        .character-container {
+            position: relative;
+            width: 90%;
+            max-width: 400px;
+            height: auto;
+            z-index: 10;
+        }
+
+        .character-stage {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: opacity 0.5s ease;
+            opacity: 0;
+        }
+
+        .character-stage.active {
+            opacity: 1;
+            position: relative;
+        }
+
+        /* 스테이지 라벨 */
+        .stage-label {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 10px 24px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 700;
+            z-index: 20;
+            white-space: nowrap;
+        }
+
+        .stage-label.stage1 { color: #ff6b6b; }
+        .stage-label.stage2 { color: #ffd93d; }
+        .stage-label.stage3 { color: #6bcb77; }
+
+        /* 진행률 바 */
+        .progress-container {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            right: 20px;
+            z-index: 20;
+        }
+
+        .progress-bar {
+            height: 12px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ff6b6b, #ffd93d, #6bcb77);
+            border-radius: 6px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 14px;
+            color: rgba(255,255,255,0.9);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        /* 오른쪽: 컨트롤 패널 */
+        .control-section {
+            width: 320px;
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        /* 계기판 */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .gauge {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            border-radius: 16px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .gauge-value {
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .gauge-speed { color: #00ff88; }
+        .gauge-cadence { color: #00aaff; }
+        .gauge-distance { color: #ff66aa; }
+        .gauge-calories { color: #ffaa00; }
+        .gauge-time { color: #aa66ff; }
+        .gauge-power { color: #ff6b6b; }
+
+        .gauge-label {
+            font-size: 11px;
+            color: #888;
+            margin-top: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .gauge.large {
+            grid-column: span 2;
+        }
+
+        .gauge.large .gauge-value {
+            font-size: 48px;
+        }
+
+        /* 버튼 */
+        .btn {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-connect {
+            background: linear-gradient(135deg, #0066ff, #0044cc);
+            color: #fff;
+        }
+
+        .btn-connect:hover {
+            background: linear-gradient(135deg, #0077ff, #0055dd);
+        }
+
+        .btn-connect.connected {
+            background: linear-gradient(135deg, #00ff88, #00cc6a);
+            color: #000;
+        }
+
+        .btn-secondary {
+            background: #222;
+            color: #fff;
+        }
+
+        .btn-secondary:hover {
+            background: #333;
+        }
+
+        .btn-secondary.active {
+            background: #00ff88;
+            color: #000;
+        }
+
+        /* 연결 상태 */
+        .connection-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px;
+            background: #111;
+            border-radius: 10px;
+            font-size: 13px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff4444;
+        }
+
+        .status-dot.connected {
+            background: #00ff88;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* 목표 설정 */
+        .goal-section {
+            background: #111;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .goal-section h4 {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .goal-input {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .goal-input input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #333;
+            border-radius: 8px;
+            background: #1a1a1a;
+            color: #fff;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .goal-input span {
+            color: #888;
+            font-size: 14px;
+        }
+
+        /* 메시지 */
+        .message {
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+            text-align: center;
+        }
+
+        .message.error {
+            background: rgba(255, 68, 68, 0.15);
+            color: #ff6666;
+            display: block;
+        }
+
+        .message.info {
+            background: rgba(0, 102, 255, 0.15);
+            color: #66aaff;
+            display: block;
+        }
+
+        .message.success {
+            background: rgba(0, 255, 136, 0.15);
+            color: #00ff88;
+            display: block;
+        }
+
+        /* 일시정지 오버레이 */
+        .pause-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 30;
+        }
+
+        .pause-overlay.visible {
+            opacity: 1;
+        }
+
+        .pause-overlay svg {
+            width: 80px;
+            height: 80px;
+            color: #fff;
+            margin-bottom: 16px;
+            animation: pulse-icon 2s infinite;
+        }
+
+        @keyframes pulse-icon {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+        }
+
+        .pause-overlay p {
+            font-size: 18px;
+            color: #ccc;
+        }
+
+        /* 축하 효과 */
+        .celebration {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .celebration.show {
+            animation: celebrate 1.5s ease-out forwards;
+        }
+
+        @keyframes celebrate {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        /* 세로 모드 경고 */
+        .rotate-warning {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #000;
+            z-index: 9999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .rotate-warning svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            animation: rotate-phone 2s ease-in-out infinite;
+        }
+
+        @keyframes rotate-phone {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(90deg); }
+        }
+
+        @media (orientation: portrait) {
+            .rotate-warning {
+                display: flex;
+            }
+        }
+
+        /* 작은 화면 대응 */
+        @media (max-height: 500px) {
+            .control-section {
+                padding: 10px;
+                gap: 8px;
+            }
+            .gauge {
+                padding: 10px;
+            }
+            .gauge-value {
+                font-size: 24px;
+            }
+            .gauge.large .gauge-value {
+                font-size: 36px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 세로 모드 경고 -->
+    <div class="rotate-warning">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.38zm-7.31.29l-3.81 3.81.66.03c6.29 0 11.44-4.84 11.95-11h-1.5c-.36 3.76-2.7 6.93-5.97 8.48l-1.33-1.32z"/>
+        </svg>
+        <h2>화면을 가로로 돌려주세요</h2>
+        <p>최적의 라이딩 경험을 위해<br>가로 모드가 필요합니다</p>
+    </div>
+
+    <div class="container">
+        <!-- 왼쪽: 캐릭터 영역 -->
+        <div class="character-section">
+            <!-- 스테이지 라벨 -->
+            <div class="stage-label stage1" id="stage-label">🏃 시작 단계</div>
+
+            <!-- 캐릭터 -->
+            <div class="character-container" id="character-container">
+                <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3C/svg%3E" class="character-stage active" id="stage1" alt="Stage 1">
+                <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3C/svg%3E" class="character-stage" id="stage2" alt="Stage 2">
+                <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3C/svg%3E" class="character-stage" id="stage3" alt="Stage 3">
+            </div>
+
+            <!-- 진행률 바 -->
+            <div class="progress-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <div class="progress-text" id="progress-text">0 / 5.0 km (0%)</div>
+            </div>
+
+            <!-- 도로 -->
+            <div class="road" id="road"></div>
+
+            <!-- 일시정지 오버레이 -->
+            <div class="pause-overlay" id="pause-overlay">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <p>페달을 밟으면 시작됩니다</p>
+            </div>
+
+            <!-- 축하 효과 -->
+            <div class="celebration" id="celebration">🎉</div>
+        </div>
+
+        <!-- 오른쪽: 컨트롤 패널 -->
+        <div class="control-section">
+            <!-- 계기판 -->
+            <div class="dashboard">
+                <div class="gauge large">
+                    <div class="gauge-value gauge-speed" id="speed-value">0.0</div>
+                    <div class="gauge-label">km/h</div>
+                </div>
+                <div class="gauge">
+                    <div class="gauge-value gauge-cadence" id="cadence-value">0</div>
+                    <div class="gauge-label">RPM</div>
+                </div>
+                <div class="gauge">
+                    <div class="gauge-value gauge-power" id="power-value">0</div>
+                    <div class="gauge-label">W</div>
+                </div>
+                <div class="gauge">
+                    <div class="gauge-value gauge-distance" id="distance-value">0.00</div>
+                    <div class="gauge-label">km</div>
+                </div>
+                <div class="gauge">
+                    <div class="gauge-value gauge-calories" id="calories-value">0</div>
+                    <div class="gauge-label">kcal</div>
+                </div>
+                <div class="gauge">
+                    <div class="gauge-value gauge-time" id="time-value">00:00</div>
+                    <div class="gauge-label">시간</div>
+                </div>
+            </div>
+
+            <!-- 목표 설정 -->
+            <div class="goal-section">
+                <h4>🎯 목표 거리</h4>
+                <div class="goal-input">
+                    <input type="number" id="goal-distance" value="5" min="1" max="100" step="0.5">
+                    <span>km</span>
+                </div>
+            </div>
+
+            <!-- 메시지 -->
+            <div id="message" class="message"></div>
+
+            <!-- 블루투스 연결 -->
+            <button class="btn btn-connect" id="connect-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M17.71 7.71L12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29zM13 5.83l1.88 1.88L13 9.59V5.83zm1.88 10.46L13 18.17v-3.76l1.88 1.88z"/>
+                </svg>
+                <span id="connect-text">블루투스 연결</span>
+            </button>
+
+            <!-- 연결 상태 -->
+            <div class="connection-status">
+                <div class="status-dot" id="status-dot"></div>
+                <span id="status-text">연결 안됨</span>
+            </div>
+
+            <!-- 리셋 버튼 -->
+            <button class="btn btn-secondary" id="reset-btn">
+                🔄 리셋
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 이미지 데이터 (Base64로 인코딩된 각 스테이지 이미지)
+        // 실제 사용 시 stages.png를 3등분하여 각각 사용
+        const STAGE_IMAGES = {
+            // 이 부분은 실제 이미지 URL로 교체 필요
+            stage1: 'stages.png',
+            stage2: 'stages.png', 
+            stage3: 'stages.png'
+        };
+
+        let player = null;
+        let bluetoothDevice = null;
+        let isConnected = false;
+        let currentSpeed = 0;
+        let currentCadence = 0;
+        let currentPower = 0;
+        let isPedalingActive = false;
+        let pedalingCheckInterval = null;
+        let lastDataReceived = 0;
+
+        // 라이딩 데이터
+        let rideStartTime = null;
+        let totalDistance = 0;
+        let totalCalories = 0;
+        let rideTime = 0;
+        let lastUpdateTime = null;
+        let currentStage = 1;
+        let goalDistance = 5;
+
+        // Bluetooth UUIDs
+        const FTMS_SERVICE = '00001826-0000-1000-8000-00805f9b34fb';
+        const FTMS_INDOOR_BIKE = '00002ad2-0000-1000-8000-00805f9b34fb';
+        const CSC_SERVICE = '00001816-0000-1000-8000-00805f9b34fb';
+        const CSC_MEASUREMENT = '00002a5b-0000-1000-8000-00805f9b34fb';
+
+        // DOM 요소
+        const connectBtn = document.getElementById('connect-btn');
+        const connectText = document.getElementById('connect-text');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const speedValue = document.getElementById('speed-value');
+        const cadenceValue = document.getElementById('cadence-value');
+        const powerValue = document.getElementById('power-value');
+        const distanceValue = document.getElementById('distance-value');
+        const caloriesValue = document.getElementById('calories-value');
+        const timeValue = document.getElementById('time-value');
+        const pauseOverlay = document.getElementById('pause-overlay');
+        const message = document.getElementById('message');
+        const road = document.getElementById('road');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const stageLabel = document.getElementById('stage-label');
+        const celebration = document.getElementById('celebration');
+        const goalInput = document.getElementById('goal-distance');
+        const resetBtn = document.getElementById('reset-btn');
+
+        // 스테이지 이미지 요소
+        const stage1Img = document.getElementById('stage1');
+        const stage2Img = document.getElementById('stage2');
+        const stage3Img = document.getElementById('stage3');
+
+        // 이미지 로드 (스프라이트 시트 사용)
+        function loadStageImages() {
+            // 실제 이미지 URL 설정
+            const imgUrl = 'stages.png';
+            
+            // 각 스테이지 이미지 설정 (CSS로 위치 조정)
+            stage1Img.src = imgUrl;
+            stage1Img.style.clipPath = 'inset(0 66.66% 0 0)';
+            stage1Img.style.width = '300%';
+            stage1Img.style.maxWidth = 'none';
+            stage1Img.style.transform = 'translateX(0)';
+
+            stage2Img.src = imgUrl;
+            stage2Img.style.clipPath = 'inset(0 33.33% 0 33.33%)';
+            stage2Img.style.width = '300%';
+            stage2Img.style.maxWidth = 'none';
+            stage2Img.style.transform = 'translateX(-33.33%)';
+
+            stage3Img.src = imgUrl;
+            stage3Img.style.clipPath = 'inset(0 0 0 66.66%)';
+            stage3Img.style.width = '300%';
+            stage3Img.style.maxWidth = 'none';
+            stage3Img.style.transform = 'translateX(-66.66%)';
+        }
+
+        loadStageImages();
+
+        // 목표 거리 변경
+        goalInput.addEventListener('change', () => {
+            goalDistance = parseFloat(goalInput.value) || 5;
+            updateProgress();
+        });
+
+        // 리셋
+        resetBtn.addEventListener('click', () => {
+            if (confirm('라이딩 데이터를 리셋하시겠습니까?')) {
+                resetRideData();
+                setStage(1);
+            }
+        });
+
+        // 블루투스 연결
+        connectBtn.addEventListener('click', async () => {
+            if (isConnected) {
+                disconnect();
+                return;
+            }
+
+            try {
+                showMessage('장치 검색 중...', 'info');
+
+                bluetoothDevice = await navigator.bluetooth.requestDevice({
+                    filters: [
+                        { services: [FTMS_SERVICE] },
+                        { services: [CSC_SERVICE] }
+                    ],
+                    optionalServices: [FTMS_SERVICE, CSC_SERVICE]
+                });
+
+                bluetoothDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+                const server = await bluetoothDevice.gatt.connect();
+                let connected = false;
+
+                // FTMS 시도
+                try {
+                    const ftmsService = await server.getPrimaryService(FTMS_SERVICE);
+                    const ftmsChar = await ftmsService.getCharacteristic(FTMS_INDOOR_BIKE);
+                    await ftmsChar.startNotifications();
+                    ftmsChar.addEventListener('characteristicvaluechanged', handleFTMSData);
+                    connected = true;
+                    showMessage('FTMS 연결됨', 'success');
+                } catch (e) {
+                    console.log('FTMS not available');
+                }
+
+                // CSC 시도
+                if (!connected) {
+                    try {
+                        const cscService = await server.getPrimaryService(CSC_SERVICE);
+                        const cscChar = await cscService.getCharacteristic(CSC_MEASUREMENT);
+                        await cscChar.startNotifications();
+                        cscChar.addEventListener('characteristicvaluechanged', handleCSCData);
+                        connected = true;
+                        showMessage('CSC 연결됨', 'success');
+                    } catch (e) {
+                        console.log('CSC not available');
+                    }
+                }
+
+                if (connected) {
+                    setConnected(true);
+                    startPedalingCheck();
+                } else {
+                    throw new Error('지원되는 프로토콜 없음');
+                }
+
+            } catch (error) {
+                if (error.name !== 'NotFoundError') {
+                    showMessage('연결 실패: ' + error.message, 'error');
+                }
+            }
+        });
+
+        // 페달링 체크
+        function startPedalingCheck() {
+            if (pedalingCheckInterval) clearInterval(pedalingCheckInterval);
+            
+            pedalingCheckInterval = setInterval(() => {
+                const now = Date.now();
+                const timeSinceLastData = now - lastDataReceived;
+                
+                if (timeSinceLastData > 2000 || (currentSpeed < 1 && currentCadence < 5)) {
+                    if (isPedalingActive) {
+                        isPedalingActive = false;
+                        onStopPedaling();
+                    }
+                }
+            }, 500);
+        }
+
+        function stopPedalingCheck() {
+            if (pedalingCheckInterval) {
+                clearInterval(pedalingCheckInterval);
+                pedalingCheckInterval = null;
+            }
+        }
+
+        // FTMS 데이터 처리
+        function handleFTMSData(event) {
+            const value = event.target.value;
+            const flags = value.getUint16(0, true);
+            let offset = 2;
+
+            currentSpeed = value.getUint16(offset, true) * 0.01;
+            offset += 2;
+
+            if (flags & 0x02) offset += 2;
+            if (flags & 0x04) {
+                currentCadence = value.getUint16(offset, true) * 0.5;
+                offset += 2;
+            }
+            if (flags & 0x08) offset += 2;
+            if (flags & 0x10) offset += 3;
+            if (flags & 0x20) offset += 2;
+            if (flags & 0x40) {
+                currentPower = value.getInt16(offset, true);
+            }
+
+            lastDataReceived = Date.now();
+            processData();
+        }
+
+        // CSC 데이터 처리
+        let lastWheelRevolutions = null;
+        let lastWheelEventTime = null;
+        let lastCrankRevolutions = null;
+        let lastCrankEventTime = null;
+        const WHEEL_CIRCUMFERENCE = 2.1;
+
+        function handleCSCData(event) {
+            const value = event.target.value;
+            const flags = value.getUint8(0);
+            let offset = 1;
+
+            if (flags & 0x01) {
+                const wheelRevolutions = value.getUint32(offset, true);
+                const wheelEventTime = value.getUint16(offset + 4, true);
+                offset += 6;
+
+                if (lastWheelRevolutions !== null && wheelRevolutions !== lastWheelRevolutions) {
+                    const revDiff = wheelRevolutions - lastWheelRevolutions;
+                    let timeDiff = wheelEventTime - lastWheelEventTime;
+                    if (timeDiff < 0) timeDiff += 65536;
+                    
+                    if (timeDiff > 0) {
+                        const rpm = (revDiff / (timeDiff / 1024)) * 60;
+                        currentSpeed = (rpm * WHEEL_CIRCUMFERENCE * 60) / 1000;
+                    }
+                } else if (lastWheelRevolutions !== null) {
+                    currentSpeed = Math.max(0, currentSpeed - 0.5);
+                }
+
+                lastWheelRevolutions = wheelRevolutions;
+                lastWheelEventTime = wheelEventTime;
+            }
+
+            if (flags & 0x02) {
+                const crankRevolutions = value.getUint16(offset, true);
+                const crankEventTime = value.getUint16(offset + 2, true);
+
+                if (lastCrankRevolutions !== null && crankRevolutions !== lastCrankRevolutions) {
+                    const revDiff = crankRevolutions - lastCrankRevolutions;
+                    let timeDiff = crankEventTime - lastCrankEventTime;
+                    if (timeDiff < 0) timeDiff += 65536;
+
+                    if (timeDiff > 0) {
+                        currentCadence = Math.round((revDiff / (timeDiff / 1024)) * 60);
+                    }
+                } else if (lastCrankRevolutions !== null) {
+                    currentCadence = Math.max(0, currentCadence - 5);
+                }
+
+                lastCrankRevolutions = crankRevolutions;
+                lastCrankEventTime = crankEventTime;
+            }
+
+            lastDataReceived = Date.now();
+            processData();
+        }
+
+        // 데이터 처리
+        function processData() {
+            const now = Date.now();
+            
+            // 거리 계산
+            if (lastUpdateTime && currentSpeed > 0) {
+                const hoursDiff = (now - lastUpdateTime) / 3600000;
+                totalDistance += currentSpeed * hoursDiff;
+            }
+            lastUpdateTime = now;
+
+            // 칼로리 계산
+            if (currentPower > 0) {
+                totalCalories += (currentPower * 3.6 / 3600) / 4.184;
+            } else if (currentSpeed > 0) {
+                totalCalories += (currentSpeed * 7 / 3600);
+            }
+
+            // 라이딩 시간
+            if (currentSpeed > 1 || currentCadence > 5) {
+                if (!rideStartTime) rideStartTime = now;
+                rideTime = Math.floor((now - rideStartTime) / 1000);
+                
+                if (!isPedalingActive) {
+                    isPedalingActive = true;
+                    onStartPedaling();
+                }
+            }
+
+            updateDisplay();
+            updateProgress();
+            updateStage();
+            updateRoadAnimation();
+        }
+
+        // 페달 시작/멈춤
+        function onStartPedaling() {
+            pauseOverlay.classList.remove('visible');
+            road.classList.add('moving');
+        }
+
+        function onStopPedaling() {
+            pauseOverlay.classList.add('visible');
+            road.classList.remove('moving');
+        }
+
+        // 디스플레이 업데이트
+        function updateDisplay() {
+            speedValue.textContent = currentSpeed.toFixed(1);
+            cadenceValue.textContent = Math.round(currentCadence);
+            powerValue.textContent = Math.round(currentPower);
+            distanceValue.textContent = totalDistance.toFixed(2);
+            caloriesValue.textContent = Math.round(totalCalories);
+            
+            const mins = Math.floor(rideTime / 60);
+            const secs = rideTime % 60;
+            timeValue.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 진행률 업데이트
+        function updateProgress() {
+            const progress = Math.min((totalDistance / goalDistance) * 100, 100);
+            progressFill.style.width = progress + '%';
+            progressText.textContent = `${totalDistance.toFixed(2)} / ${goalDistance.toFixed(1)} km (${Math.round(progress)}%)`;
+        }
+
+        // 스테이지 업데이트
+        function updateStage() {
+            const progress = (totalDistance / goalDistance) * 100;
+            let newStage = 1;
+
+            if (progress >= 66) {
+                newStage = 3;
+            } else if (progress >= 33) {
+                newStage = 2;
+            }
+
+            if (newStage !== currentStage) {
+                setStage(newStage);
+                showCelebration();
+            }
+        }
+
+        // 스테이지 설정
+        function setStage(stage) {
+            currentStage = stage;
+
+            // 이미지 전환
+            stage1Img.classList.toggle('active', stage === 1);
+            stage2Img.classList.toggle('active', stage === 2);
+            stage3Img.classList.toggle('active', stage === 3);
+
+            // 라벨 업데이트
+            stageLabel.className = 'stage-label stage' + stage;
+            if (stage === 1) {
+                stageLabel.textContent = '🏃 시작 단계';
+            } else if (stage === 2) {
+                stageLabel.textContent = '💪 성장 단계';
+            } else {
+                stageLabel.textContent = '🏆 완성 단계';
+            }
+        }
+
+        // 축하 효과
+        function showCelebration() {
+            celebration.classList.add('show');
+            setTimeout(() => {
+                celebration.classList.remove('show');
+            }, 1500);
+        }
+
+        // 도로 애니메이션 속도 조절
+        function updateRoadAnimation() {
+            const duration = Math.max(0.2, 2 - (currentSpeed / 30));
+            road.style.setProperty('--road-speed', duration + 's');
+            document.documentElement.style.setProperty('animation-duration', duration + 's');
+        }
+
+        // 리셋
+        function resetRideData() {
+            totalDistance = 0;
+            totalCalories = 0;
+            rideTime = 0;
+            rideStartTime = null;
+            lastUpdateTime = null;
+            updateDisplay();
+            updateProgress();
+        }
+
+        // 연결 상태
+        function setConnected(connected) {
+            isConnected = connected;
+            statusDot.classList.toggle('connected', connected);
+            connectBtn.classList.toggle('connected', connected);
+            
+            if (connected) {
+                statusText.textContent = bluetoothDevice.name || '연결됨';
+                connectText.textContent = '연결 해제';
+                pauseOverlay.classList.add('visible');
+            } else {
+                statusText.textContent = '연결 안됨';
+                connectText.textContent = '블루투스 연결';
+                pauseOverlay.classList.remove('visible');
+            }
+        }
+
+        function disconnect() {
+            if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+                bluetoothDevice.gatt.disconnect();
+            }
+            stopPedalingCheck();
+        }
+
+        function onDisconnected() {
+            setConnected(false);
+            stopPedalingCheck();
+            currentSpeed = 0;
+            currentCadence = 0;
+            currentPower = 0;
+            isPedalingActive = false;
+            road.classList.remove('moving');
+            updateDisplay();
+            showMessage('연결 끊김', 'error');
+        }
+
+        function showMessage(text, type) {
+            message.textContent = text;
+            message.className = 'message ' + type;
+            if (type !== 'error') {
+                setTimeout(() => {
+                    message.className = 'message';
+                }, 3000);
+            }
+        }
+    </script>
+</body>
+</html>
